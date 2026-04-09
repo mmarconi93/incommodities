@@ -103,7 +103,7 @@ jobs:
           output_file_path: console,results.sarif
 
       - name: Upload SARIF to GitHub Security tab
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@v4
         if: always()   # upload even if checkov found issues, so they appear in Security tab
         with:
           sarif_file: results.sarif
