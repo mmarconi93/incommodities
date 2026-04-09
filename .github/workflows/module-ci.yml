@@ -1,0 +1,96 @@
+# ---------------------------------------------------------------------------
+# Module CI
+# Scope: modules/aks-cluster/ — the reusable module itself
+# Triggers on any change to the module source.
+#
+# This pipeline has no plan or apply — a module is not a deployable root.
+# Its job is to validate the module code is correct before any consumer
+# picks it up via a ?ref= tag bump.
+#
+# No Azure credentials are needed — all steps are purely static analysis.
+# ---------------------------------------------------------------------------
+
+name: Module CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "modules/**"
+      - ".github/workflows/module-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "modules/**"
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true   # safe to cancel — no apply, purely static
+
+permissions:
+  contents: read
+  security-events: write    # upload Checkov SARIF to GitHub Security tab
+
+env:
+  TF_VERSION: "1.8.0"
+  MODULE_DIR: "modules/aks-cluster"
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Job 1: Lint & Format
+  # ---------------------------------------------------------------------------
+  lint:
+    name: Lint & Format
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: ${{ env.TF_VERSION }}
+
+      - name: Check formatting
+        working-directory: ${{ env.MODULE_DIR }}
+        run: |
+          tofu fmt -check -recursive -diff
+          # -check exits non-zero if any file needs formatting
+          # -diff shows exactly what would change — useful in CI logs
+
+      - name: Validate module
+        working-directory: ${{ env.MODULE_DIR }}
+        run: |
+          tofu init -backend=false   # downloads providers for type checking only
+          tofu validate
+          # validate catches: unknown variables, invalid references,
+          # type mismatches — things fmt alone won't catch
+
+  # ---------------------------------------------------------------------------
+  # Job 2: Security Scan
+  # Catches misconfigurations in the module before any consumer deploys them
+  # ---------------------------------------------------------------------------
+  security-scan:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    needs: lint
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Run Checkov
+        uses: bridgecrewio/checkov-action@v12
+        with:
+          directory: ${{ env.MODULE_DIR }}
+          # Framework, skipped checks, and soft-fail policy are in .checkov.yaml
+          config_file: .checkov.yaml
+          output_format: cli,sarif
+          output_file_path: console,results.sarif
+
+      - name: Upload SARIF to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v3
+        if: always()   # upload even on failure so findings appear in Security tab
+        with:
+          sarif_file: results.sarif

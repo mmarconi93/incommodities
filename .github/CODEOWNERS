@@ -1,0 +1,28 @@
+# ---------------------------------------------------------------------------
+# CODEOWNERS
+# Defines required reviewers for pull requests by path.
+# GitHub enforces these automatically — a PR cannot be merged without
+# approval from the listed owner(s) for any file they cover.
+#
+# Rules are evaluated bottom-up; the last matching rule wins.
+# Syntax: <path pattern>  <@user or @org/team>
+# ---------------------------------------------------------------------------
+
+# Default owner for everything not matched below.
+# Replace with the platform team GitHub handle or team slug.
+*                                   @mmarconi93
+
+# Core module — any change here is a breaking-change risk for all consumers.
+# Requires platform team sign-off regardless of who opened the PR.
+/modules/                           @mmarconi93
+
+# Pipeline and OIDC configuration — security-sensitive.
+# Changes here affect authentication, secret handling, and deployment gates.
+/.github/                           @mmarconi93
+
+# Checkov skip list — skipping a check is a security decision.
+# Requires explicit platform team review before merging.
+/.checkov.yaml                      @mmarconi93
+
+# Root README and decision log — the contract with consuming teams.
+/README.md                          @mmarconi93

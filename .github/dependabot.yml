@@ -1,0 +1,23 @@
+version: 2
+
+updates:
+  # ---------------------------------------------------------------------------
+  # GitHub Actions — keep action versions patched automatically.
+  # Dependabot opens weekly PRs to bump action SHAs/tags.
+  # These are reviewed and merged by the platform team under normal PR process.
+  # ---------------------------------------------------------------------------
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "09:00"
+      timezone: "Europe/London"
+    labels:
+      - "dependencies"
+      - "github-actions"
+    commit-message:
+      prefix: "chore(actions)"
+    # Platform team reviews dependency bumps — no auto-merge.
+    reviewers:
+      - "mmarconi93"

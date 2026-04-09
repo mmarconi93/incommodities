@@ -1,0 +1,80 @@
+# ---------------------------------------------------------------------------
+# Copy this file to terraform.tfvars and fill in your values.
+# terraform.tfvars is gitignored by default — do not commit real values.
+# Sensitive inputs (disk_encryption_set_id, private_dns_zone_id) should come
+# from pipeline secret variables, not this file.
+# ---------------------------------------------------------------------------
+
+# --- Identity ---------------------------------------------------------------
+name                = "aks-engineering-prod-eastus"
+resource_group_name = "rg-engineering-prod-eastus"
+location            = "eastus"
+
+# --- Network ----------------------------------------------------------------
+# Get this from the network team or from the network stack's Terraform output.
+# Never hardcode — pull from pipeline output or data source.
+aks_subnet_id  = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-network-prod/providers/Microsoft.Network/virtualNetworks/vnet-prod-eastus/subnets/snet-aks-prod"
+
+# Must be unique per cluster in the subscription — coordinate with platform team
+service_cidr   = "10.100.0.0/16"
+dns_service_ip = "10.100.0.10"
+
+# Lock down the API server — add your VPN, bastion, and runner egress CIDRs
+api_server_authorized_ip_ranges = [
+  "10.0.0.0/8",     # internal corporate range
+  "20.84.0.0/16",   # GitHub Actions / Azure DevOps hosted runner egress
+]
+
+# --- Node pools -------------------------------------------------------------
+system_node_pool_vm_size = "Standard_D4s_v5"
+system_node_pool_min     = 3
+system_node_pool_max     = 5
+
+app_node_pools = {
+  apps = {
+    vm_size   = "Standard_D8s_v5"
+    min_count = 3
+    max_count = 20
+    node_labels = {
+      "workload-type" = "general"
+    }
+  }
+  spot = {
+    vm_size   = "Standard_D8s_v5"
+    min_count = 0
+    max_count = 10
+    priority  = "Spot"
+    node_taints = [
+      "kubernetes.azure.com/scalesetpriority=spot:NoSchedule"
+    ]
+    node_labels = {
+      "workload-type" = "batch"
+    }
+  }
+}
+
+# --- Security ---------------------------------------------------------------
+enable_defender = true
+
+# Uncomment to enable CMK — requires a pre-provisioned disk encryption set
+# disk_encryption_set_id = "/subscriptions/.../diskEncryptionSets/des-aks-prod"
+
+# Uncomment for private cluster
+# private_cluster_enabled = true
+# private_dns_zone_id     = "System"
+
+# --- Reliability ------------------------------------------------------------
+sku_tier                  = "Standard"
+automatic_channel_upgrade = "patch"
+node_os_upgrade_channel   = "NodeImage"
+
+# Uncomment only if you have a hard compatibility requirement
+# kubernetes_version = "1.34.0"
+
+# --- Observability ----------------------------------------------------------
+log_retention_in_days = 90
+
+# --- Tags -------------------------------------------------------------------
+environment = "prod"
+team        = "engineering"
+cost_center = "dev-001"

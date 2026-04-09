@@ -1,0 +1,89 @@
+# ---------------------------------------------------------------------------
+# Terraform / OpenTofu
+# ---------------------------------------------------------------------------
+
+# Local working directories created by init — never commit
+**/.terraform/
+
+# Provider lock files SHOULD be committed — they pin provider versions
+# for reproducible builds. Do NOT add .terraform.lock.hcl here.
+
+# Plan files — may contain sensitive resource attributes in plaintext
+tfplan
+*.tfplan
+plan.txt
+
+# Variable files
+# terraform.tfvars is the implicit default — often contains local overrides, never commit it.
+# *.auto.tfvars are loaded automatically and should not be committed.
+# Environment-specific files (prod.tfvars, staging.tfvars) MAY be committed if they
+# contain only non-sensitive values — review before committing.
+terraform.tfvars
+*.auto.tfvars
+# Always safe to commit:
+!*.tfvars.example
+
+# State files — never commit; always use remote backend
+*.tfstate
+*.tfstate.backup
+
+# Crash logs
+crash.log
+crash.*.log
+
+# Override files are for local developer experiments — not for shared use
+override.tf
+override.tf.json
+*.override.tf
+*.override.tf.json
+
+# CLI config — contains credentials on some setups
+.terraformrc
+terraform.rc
+
+# ---------------------------------------------------------------------------
+# CI / Security scanning output
+# ---------------------------------------------------------------------------
+
+# Checkov SARIF output — uploaded to GitHub Security tab, not stored in repo
+results.sarif
+
+# ---------------------------------------------------------------------------
+# OS and editor artifacts
+# ---------------------------------------------------------------------------
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Windows
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+
+# Linux
+*~
+
+# JetBrains IDEs (IntelliJ, GoLand, etc.)
+.idea/
+*.iml
+
+# VS Code — workspace settings are personal; shared settings go in .editorconfig
+.vscode/
+!.vscode/extensions.json
+
+# Vim / Neovim
+*.swp
+*.swo
+.netrwhist
+
+# ---------------------------------------------------------------------------
+# Secrets and environment files
+# ---------------------------------------------------------------------------
+
+# Never commit credentials, even accidentally
+.env
+.env.*
+*.pem
+*.key

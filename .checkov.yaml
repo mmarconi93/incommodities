@@ -1,0 +1,38 @@
+# ---------------------------------------------------------------------------
+# Checkov configuration
+# Consumed by the AKS-Deploy CI pipeline (bridgecrewio/checkov-action) and by local runs.
+# Run locally: checkov -d . --config-file .checkov.yaml
+#
+# Adding a skip: document the justification here. Every entry is reviewed
+# in PRs and re-evaluated when the module changes.
+# ---------------------------------------------------------------------------
+
+framework:
+  - terraform
+
+# Checks skipped with explicit justification.
+# Format: ID — reason
+skip-check:
+  # CKV_AZURE_141 — AKS local accounts should be disabled
+  # Handled by the enable_azure_rbac variable (default true).
+  # When true, local_account_disabled is set to true in the cluster resource.
+  # Checkov cannot evaluate variable defaults so it always flags this.
+  - CKV_AZURE_141
+
+  # CKV2_AZURE_29 — AKS cluster should have a network policy configured
+  # Calico is enforced via network_config.policy (default "calico").
+  # Checkov does not resolve the variable default and flags it as missing.
+  - CKV2_AZURE_29
+
+# Fail on any un-skipped finding (mirrors soft_fail: false in the workflow).
+# Set to true only for local triage — never commit a soft-fail override.
+soft-fail: false
+
+# Show only failed checks in CLI output — reduces noise in CI logs.
+compact: true
+quiet: false
+
+# Output formats used by the CI action (cli for logs, sarif for Security tab).
+# Overridden by the action's output_format input; kept here for local parity.
+output:
+  - cli

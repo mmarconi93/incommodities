@@ -1,0 +1,150 @@
+# ---------------------------------------------------------------------------
+# Module Release
+# Scope: modules/aks-cluster/ — creates a versioned Git tag and GitHub Release
+#
+# This workflow is triggered MANUALLY by the platform team when they decide
+# a set of changes on main is ready to be published as a new module version.
+#
+# It does NOT run automatically. Tagging is a deliberate decision — it signals
+# to all downstream consumers that a version is stable and safe to pin.
+#
+# How to run:
+#   GitHub → Actions → Module Release → Run workflow
+#   Fill in: version (e.g. v1.1.0) and release_type (patch/minor/major)
+#
+# Pre-requisites before triggering:
+#   1. module-ci.yml is green on main
+#   2. CHANGELOG.md [Unreleased] section has been filled in
+#   3. You have reviewed git log since the last tag and chosen the correct
+#      version bump (see versioning rules in README.md)
+# ---------------------------------------------------------------------------
+
+name: Module Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release (e.g. v1.1.0)"
+        required: true
+        type: string
+      release_type:
+        description: "Type of release — for the release notes label"
+        required: true
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+      release_notes:
+        description: "One-line summary for the release title (e.g. 'Add CMK encryption support')"
+        required: true
+        type: string
+
+# Only one release can be created at a time
+concurrency:
+  group: module-release
+  cancel-in-progress: false
+
+permissions:
+  contents: write   # create tags and GitHub releases
+
+jobs:
+  release:
+    name: Tag & Release
+    runs-on: ubuntu-latest
+
+    # Guard: only allow releases from main
+    # Triggering from a feature branch would publish untested code
+    if: github.ref == 'refs/heads/main'
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # Fetch full history so git log since last tag works correctly
+          fetch-depth: 0
+
+      - name: Validate version format
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          if ! echo "$VERSION" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+$'; then
+            echo "ERROR: version must be in the format vMAJOR.MINOR.PATCH (e.g. v1.1.0)"
+            exit 1
+          fi
+          echo "Version format valid: $VERSION"
+
+      - name: Check tag does not already exist
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          if git tag --list | grep -q "^${VERSION}$"; then
+            echo "ERROR: tag ${VERSION} already exists — bump the version number"
+            exit 1
+          fi
+          echo "Tag ${VERSION} is available"
+
+      - name: Show commits since last tag
+        # Informational — visible in the Actions log for the person cutting the release
+        run: |
+          LAST_TAG=$(git describe --tags --abbrev=0 2>/dev/null || echo "")
+          if [ -z "$LAST_TAG" ]; then
+            echo "No previous tags found — showing full commit history"
+            git log --oneline
+          else
+            echo "Commits since ${LAST_TAG}:"
+            git log "${LAST_TAG}..HEAD" --oneline
+          fi
+
+      - name: Create annotated tag
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          SUMMARY="${{ github.event.inputs.release_notes }}"
+          TYPE="${{ github.event.inputs.release_type }}"
+
+          git config user.name  "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git tag -a "$VERSION" -m "${TYPE}: ${SUMMARY}"
+          git push origin "$VERSION"
+
+          echo "Tag ${VERSION} created and pushed"
+
+      - name: Extract CHANGELOG section for this release
+        id: changelog
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          # Strip the leading 'v' for CHANGELOG lookup (format is [1.1.0])
+          VERSION_NUM="${VERSION#v}"
+
+          # Extract the section between this version header and the next one
+          NOTES=$(awk \
+            "/^## \[${VERSION_NUM}\]/{found=1; next} found && /^## \[/{exit} found{print}" \
+            CHANGELOG.md)
+
+          if [ -z "$NOTES" ]; then
+            echo "WARNING: No CHANGELOG section found for [${VERSION_NUM}]"
+            echo "Using release_notes input as fallback"
+            NOTES="${{ github.event.inputs.release_notes }}"
+          fi
+
+          # Write to a temp file — avoids issues with multiline output in env vars
+          echo "$NOTES" > /tmp/release_notes.md
+          echo "Release notes written to /tmp/release_notes.md"
+
+      - name: Create GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION="${{ github.event.inputs.version }}"
+          SUMMARY="${{ github.event.inputs.release_notes }}"
+          TYPE="${{ github.event.inputs.release_type }}"
+
+          gh release create "$VERSION" \
+            --title "${VERSION} — ${SUMMARY}" \
+            --notes-file /tmp/release_notes.md \
+            --latest \
+            --verify-tag
+
+          echo ""
+          echo "Release created: ${VERSION}"
+          echo "Consumers can now pin to: ?ref=${VERSION}"
