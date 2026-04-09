@@ -131,7 +131,7 @@ jobs:
       # OIDC login — no client secret, no stored credential
       # Azure validates the JWT issued by GitHub against the federated credential
       - name: Azure login via OIDC
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.ARM_CLIENT_ID }}
           tenant-id: ${{ vars.ARM_TENANT_ID }}
@@ -247,7 +247,7 @@ jobs:
           tofu_version: ${{ env.TF_VERSION }}
 
       - name: Azure login via OIDC
-        uses: azure/login@v2
+        uses: azure/login@v3
         with:
           client-id: ${{ vars.ARM_CLIENT_ID }}
           tenant-id: ${{ vars.ARM_TENANT_ID }}
